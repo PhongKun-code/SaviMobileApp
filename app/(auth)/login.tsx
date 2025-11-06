@@ -85,6 +85,7 @@ export default function Login() {
         >
           <TextInput
             placeholder="Email"
+            placeholderTextColor="#000"
             keyboardType="email-address"
             autoCapitalize="none"
             value={email}
@@ -106,6 +107,7 @@ export default function Login() {
         >
           <TextInput
             placeholder="Password"
+            placeholderTextColor="#000"
             secureTextEntry={!showPassword}
             value={password}
             onChangeText={setPassword}
@@ -120,7 +122,7 @@ export default function Login() {
       </View>
 
       <View style={{ alignItems: "flex-end", marginTop: 8 }}>
-        <TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push("/reset-password")}>
           <Text style={{ color: "#6b7280" }}>Forgot Password?</Text>
         </TouchableOpacity>
       </View>

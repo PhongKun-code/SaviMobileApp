@@ -23,6 +23,20 @@ const Home = () => {
   const refreshData = () => {
     queryClient.invalidateQueries({ queryKey: ["me"] });
     queryClient.invalidateQueries({ queryKey: ["wallet"] });
+    try {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, "0");
+      const dd = String(today.getDate()).padStart(2, "0");
+      const createdAtStart = `${yyyy}-${mm}-${dd}`;
+      if (userData?.userId) {
+        queryClient.invalidateQueries({
+          queryKey: ["transactions-today", userData.userId, createdAtStart],
+        });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["transactions-today"] });
+      }
+    } catch {}
   };
 
   const { data: userData } = useQuery({
@@ -66,6 +80,7 @@ const Home = () => {
       (
         await getTransactionsApi(userData!.userId, {
           createdAtStart,
+          createdAtEnd: createdAtStart,
         })
       ).data as any,
     staleTime: 0,
@@ -125,7 +140,7 @@ const Home = () => {
             {
               label: "Tạo giao dịch",
               icon: require("../../assets/images/note.png"),
-              go: undefined,
+              go: "/create",
             },
             {
               label: "Voice",
@@ -172,73 +187,6 @@ const Home = () => {
             </TouchableOpacity>
           ))}
         </View>
-
-        {/* Categories row placeholder */}
-        <View
-          style={{
-            marginTop: 16,
-            backgroundColor: "white",
-            padding: 12,
-            borderRadius: 12,
-            flexDirection: "row",
-            justifyContent: "space-between",
-          }}
-        >
-          {[1, 2, 3, 4].map((i) => (
-            <View key={i} style={{ alignItems: "center" }}>
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  backgroundColor: "#f0fdf4",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Image
-                  source={require("../../assets/images/transaction.png")}
-                  style={{ width: 22, height: 22, tintColor: "#10b981" }}
-                />
-              </View>
-              <Text style={{ marginTop: 6, color: "#6b7280" }}>Tiết kiệm</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* Saving section - hardcoded 1 item */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-        <Text style={{ fontWeight: "700" }}>Tiết kiệm</Text>
-        <View
-          style={{
-            backgroundColor: "white",
-            borderRadius: 12,
-            padding: 12,
-            marginTop: 8,
-            elevation: 1,
-          }}
-        >
-          <Text style={{ fontWeight: "700" }}>Tiết kiệm mua nhà</Text>
-          <Text style={{ marginTop: 4, color: "#6b7280" }}>50,000,000 VND</Text>
-          <View
-            style={{
-              height: 6,
-              backgroundColor: "#e5e7eb",
-              borderRadius: 3,
-              marginTop: 8,
-            }}
-          >
-            <View
-              style={{
-                width: "10%",
-                backgroundColor: "#10b981",
-                height: 6,
-                borderRadius: 3,
-              }}
-            />
-          </View>
-        </View>
       </View>
 
       {/* Transactions section - today */}
@@ -262,7 +210,7 @@ const Home = () => {
             </Text>
           </View>
         ) : (
-          <View style={{ marginTop: 8, height: 420 }}>
+          <View style={{ marginTop: 8, height: 480 }}>
             <FlatList
               style={{ flexGrow: 0 }}
               contentContainerStyle={{ paddingBottom: 8 }}

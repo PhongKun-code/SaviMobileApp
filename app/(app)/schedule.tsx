@@ -2,7 +2,7 @@ import { getTransactionsApi, getUserApi } from "@/services/api";
 import { useQuery } from "@tanstack/react-query";
 import React, { useMemo, useState } from "react";
 import { FlatList, Image, Text, View } from "react-native";
-import { Calendar, DateObject } from "react-native-calendars";
+import { Calendar } from "react-native-calendars";
 
 type Txn = {
   id: string | number;
@@ -14,16 +14,102 @@ type Txn = {
   createdAt?: string;
 };
 
+// Custom day component to show transaction count
+const CustomDayComponent = ({
+  date,
+  state,
+  marking,
+  transactionCount,
+  onPress,
+}: any) => {
+  const isToday = state === "today";
+  const isSelected = marking?.selected;
+  const hasTransactions = transactionCount > 0;
+
+  return (
+    <View
+      style={{ alignItems: "center", justifyContent: "center", height: 50 }}
+    >
+      <Text
+        onPress={() => onPress(date)}
+        style={{
+          color: isSelected
+            ? "white"
+            : isToday
+            ? "#10b981"
+            : hasTransactions
+            ? "#10b981"
+            : "#000",
+          fontWeight: isSelected ? "bold" : hasTransactions ? "bold" : "normal",
+          fontSize: 16,
+        }}
+      >
+        {date.day}
+      </Text>
+      {hasTransactions && (
+        <Text
+          onPress={() => onPress(date)}
+          style={{
+            color: "#10b981",
+            fontSize: 10,
+            fontWeight: "bold",
+            marginTop: 2,
+          }}
+        >
+          {transactionCount}
+        </Text>
+      )}
+    </View>
+  );
+};
+
 export default function Schedule() {
   const todayStr = new Date().toISOString().slice(0, 10);
   const [selected, setSelected] = useState<string>(todayStr);
   const [filter, setFilter] = useState<"ALL" | "EXPENSE" | "INCOME">("ALL");
+  const [currentMonth, setCurrentMonth] = useState<string>(
+    new Date().toISOString().slice(0, 7) // YYYY-MM format
+  );
 
   const { data: userData } = useQuery({
     queryKey: ["me"],
     queryFn: async () => (await getUserApi()).data as any,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
+  // Query for monthly transactions to show transaction counts on calendar
+  const monthlyTxKey = useMemo(
+    () => ["transactions-by-month", userData?.userId, currentMonth],
+    [userData?.userId, currentMonth]
+  );
+
+  const { data: monthlyTxData } = useQuery({
+    queryKey: monthlyTxKey,
+    enabled: Boolean(userData?.userId && currentMonth),
+    queryFn: async () => {
+      const startOfMonth = `${currentMonth}-01`;
+      const endOfMonth = new Date(
+        new Date(startOfMonth).getFullYear(),
+        new Date(startOfMonth).getMonth() + 1,
+        0
+      )
+        .toISOString()
+        .slice(0, 10);
+
+      return (
+        await getTransactionsApi(userData!.userId, {
+          createdAtStart: startOfMonth,
+          createdAtEnd: endOfMonth,
+        })
+      ).data as { data?: Txn[] } | Txn[];
+    },
+    staleTime: 0,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+  });
+
+  // Query for selected day transactions
   const txKey = useMemo(
     () => ["transactions-by-day", userData?.userId, selected, filter],
     [userData?.userId, selected, filter]
@@ -36,16 +122,64 @@ export default function Schedule() {
       (
         await getTransactionsApi(userData!.userId, {
           createdAtStart: selected,
+          createdAtEnd: selected,
           type: filter === "ALL" ? undefined : filter,
         })
       ).data as { data?: Txn[] } | Txn[],
     staleTime: 0,
     refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   const items: Txn[] = Array.isArray(txData)
     ? (txData as Txn[])
     : (txData as any)?.data ?? [];
+
+  const monthlyItems: Txn[] = Array.isArray(monthlyTxData)
+    ? (monthlyTxData as Txn[])
+    : (monthlyTxData as any)?.data ?? [];
+
+  // Calculate transaction counts per day
+  const transactionCounts = useMemo(() => {
+    const counts: { [key: string]: number } = {};
+    monthlyItems.forEach((tx) => {
+      const dateStr = tx.date ?? tx.createdAt ?? "";
+      if (dateStr) {
+        const date = new Date(dateStr).toISOString().slice(0, 10);
+        counts[date] = (counts[date] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [monthlyItems]);
+
+  // Create marked dates for calendar
+  const markedDates = useMemo(() => {
+    const marked: any = {
+      [selected]: { selected: true, selectedColor: "#10b981" },
+    };
+
+    // Add transaction counts for days with transactions
+    Object.entries(transactionCounts).forEach(([date, count]) => {
+      if (date !== selected) {
+        marked[date] = {
+          marked: true,
+          dotColor: "#10b981",
+          customStyles: {
+            container: {
+              backgroundColor: count > 0 ? "#f0fdf4" : "transparent",
+              borderRadius: 8,
+            },
+            text: {
+              color: count > 0 ? "#10b981" : "#000",
+              fontWeight: count > 0 ? "bold" : "normal",
+            },
+          },
+        };
+      }
+    });
+
+    return marked;
+  }, [selected, transactionCounts]);
 
   const totals = useMemo(() => {
     let income = 0;
@@ -63,14 +197,26 @@ export default function Schedule() {
       {/* Calendar */}
       <Calendar
         current={selected}
-        onDayPress={(d: DateObject) => setSelected(d.dateString)}
-        markedDates={{
-          [selected]: { selected: true, selectedColor: "#10b981" },
+        onDayPress={(d: any) => setSelected(d.dateString)}
+        onMonthChange={(month: any) => {
+          const monthStr = month.dateString.slice(0, 7); // YYYY-MM format
+          setCurrentMonth(monthStr);
         }}
+        markedDates={markedDates}
         theme={{
           todayTextColor: "#10b981",
           selectedDayBackgroundColor: "#10b981",
         }}
+        markingType="custom"
+        dayComponent={({ date, state, marking }: any) => (
+          <CustomDayComponent
+            date={date}
+            state={state}
+            marking={marking}
+            transactionCount={transactionCounts[date.dateString] || 0}
+            onPress={(d: any) => setSelected(d.dateString)}
+          />
+        )}
       />
 
       {/* Summary Row */}
@@ -202,7 +348,22 @@ export default function Schedule() {
                     {item.categoryName ?? item.note ?? "Giao dịch"}
                   </Text>
                   <Text style={{ color: "#9ca3af", marginTop: 2 }}>
-                    {item.date ?? item.createdAt ?? ""}
+                    {(() => {
+                      const dateStr = item.date ?? item.createdAt ?? "";
+                      if (!dateStr) return "";
+                      try {
+                        const date = new Date(dateStr);
+                        return date.toLocaleDateString("vi-VN", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        });
+                      } catch {
+                        return dateStr;
+                      }
+                    })()}
                   </Text>
                 </View>
               </View>

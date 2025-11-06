@@ -88,6 +88,40 @@ export default function AppTabsLayout() {
           ),
         }}
       />
+      {/* Hide the create route from the tab bar but keep it navigable */}
+      <Tabs.Screen
+        name="create"
+        options={{
+          href: null,
+        }}
+      />
+      {/* Hide the transaction-edit route from the tab bar but keep it navigable */}
+      <Tabs.Screen
+        name="transaction-edit"
+        options={{
+          href: null,
+        }}
+      />
+      {/* Hide the statistics route from the tab bar but keep it navigable */}
+      <Tabs.Screen
+        name="statistics"
+        options={{
+          href: null,
+        }}
+      />
+      {/* Hide the categories route from the tab bar but keep it navigable */}
+      <Tabs.Screen
+        name="categories"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="forgot"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
